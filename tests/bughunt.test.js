@@ -22,6 +22,7 @@ test('stored goals snap to 10..100 even for absurd values', () => {
 
 // ---- backup import must behave like the app's decodeBackup (PE-3, WB-1) ----
 import { StudyController, createMemoryStore } from '../src/controller.js';
+import { buildDeck } from '../src/content.js';
 
 const card = (id) => ({ id, mode: 'article', prompt: id, context: null, choices: ['a', 'b'], correctChoice: 'a', explanation: '', shuffleChoices: false, hint: null });
 const deck = { article: [card('a1'), card('a2')], preposition: [card('p1')], plural: [card('l1')], preterite: [card('v1')], errors: [card('e1')] };
@@ -55,4 +56,22 @@ test('the imported goal is snapped onto the grid, and a missing goal keeps the c
   assert.equal(c.store.loadGoal(), 50);
   c.importData(good({ dailyGoal: undefined }));
   assert.equal(c.store.loadGoal(), 50);
+});
+
+// REQ PE-3 FS-4 (2026-12-14 review): the backup carries the progress of FSP cases like any other card.
+test('a backup round-trip keeps the progress of a played FSP case and its step count for the day', () => {
+  const fspCase = { id: 'x1', area: 'Kardiologie', title: 'Brustschmerz', diagnosis: 'D', patient: 'P', steps: [
+    { part: 1, section: 'S', situation: 'Szene', options: ['a', 'b', 'c', 'd'], answer: 1, feedback: ['n', 'Richtig', 'n', 'n'], reply: null }] };
+  const make = () => new StudyController(buildDeck([], [], [], [], [fspCase]), createMemoryStore(), () => 5 * 86_400_000 + 1000, { x1: fspCase });
+  const from = make();
+  let s = from.startSession('fsp');
+  let r = from.startCase(s);
+  r = from.pickInCase(r, 1);
+  r = { ...r, stepIndex: 1 };
+  s = from.finishCase(s, r);
+  assert.equal(s.lastAnswer.correct, true);
+  const to = make();
+  to.importData(JSON.parse(JSON.stringify(from.exportData())));
+  assert.deepEqual(to.progress['fsp:x1'], from.progress['fsp:x1']);
+  assert.equal(to.dailyProgress().answered, 1);
 });

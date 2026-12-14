@@ -1,6 +1,6 @@
 # Automated bug-finding tests: German Quiz (web)
 
-Last reviewed: 39b77ce 2026-10-24 (branch `first-maintenance-review`)
+Last reviewed: 6c64627 2026-12-14 (update review; the commit is the base the new tests were written on)
 Created by the skill `gerar-teste-automatizado` (create mode). Requirements live in the app's catalogue (`~/dev/QuizApp/docs/REQUIREMENTS.md`); the web twin must behave like the app (WB-1).
 
 ## Analysis summary
@@ -16,6 +16,18 @@ Plain ES modules without a build step. `domain.js` (scheduler, grader, queue, se
 | PE-3 | key differs from card id; history counts 0, -3, "x" | dropped |
 | PE-3 | backup of a newer format | refused |
 | PE-3 | imported goal 47; missing goal | snapped to 50; current kept |
+
+## Update 2026-12-14 (since 39b77ce)
+New code since the last review: the sixth mode FSP-Fälle (`src/fsp.js`, `fspCaseCard`, `StudyController.startCase/pickInCase/finishCase`, `answer`'s grade override), `vocab/fsp_cases.json` (58 cases), the Fehler finden pool. `tests/fsp.test.js` (274 lines, added with the port) already covers the case template, grading thresholds, the run state machine, the scheduler effects and FS-7; it was read and not rewritten. Gaps found and closed:
+
+| Requirement | Scenario | Expected | Priority |
+|---|---|---|---|
+| WB-1 | every file the page loads (src modules, i18n files, vocab lists named in `app.js`, index/style/manifest) is in the service worker's `FILES`; every entry exists; `VERSION` is a bumpable constant | no file missing offline | high (the FSP port added a module and a 2 MB list to the list by hand) |
+| PE-3 FS-4 FS-7 | export a played FSP case, import it into a fresh controller | progress of `fsp:<id>` and the step count for the day survive | medium |
+
+Files: `tests/offline-cache.test.js` (3 tests), `tests/bughunt.test.js` (+1 test). Mutants planted by hand (no mutation tool): removing `src/fsp.js` from `FILES` fails the offline-cache test; letting `finishCase` count an answer (`countsAnswer` true) fails 3 tests. Both mutants were reverted. Observed result: `npm test` 104 pass, 0 fail (97 before). Not covered, as before: `app.js`, `store.js` and the service worker's runtime behaviour (need a browser).
+
+Hypotheses recorded as issues, not tests (they would change behaviour): german-quiz-web#3 (boot needs the 2 MB cases file), #4 (import keeps progress entries with invalid fields; probe on the real code left 482 of 484 cards in the queue).
 
 ## How to run
 `npm test` (Node 22+), or `tools/pipeline-check.sh` for the full measurement.
