@@ -9,7 +9,7 @@ export function createLocalStore(storage = globalThis.localStorage) {
   };
   const write = (key, value) => {
     memory[key] = value;
-    try { storage.setItem(key, value); } catch { /* memory copy keeps this session going */ }
+    try { storage.setItem(key, value); } catch { /* default-ok: blocked storage must not stop the quiz, the memory copy lasts this session */ }
   };
   const readJson = (key, fallback) => {
     try { return JSON.parse(read(key)) ?? fallback; } catch { return fallback; }
@@ -33,7 +33,7 @@ export function createLocalStore(storage = globalThis.localStorage) {
     saveLanguage: (l) => write(KEYS.language, l),
     clearProgress: () => {
       delete memory[KEYS.progress];
-      try { storage.removeItem(KEYS.progress); } catch { /* nothing to clear */ }
+      try { storage.removeItem(KEYS.progress); } catch { /* default-ok: removeItem throws only where storage is blocked, and then nothing was stored */ }
     },
   };
 }

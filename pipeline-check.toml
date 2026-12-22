@@ -2,7 +2,7 @@
 # The architecture rules of the web twin (who may import whom, only app.js and store.js touch the browser)
 # stay in tests/architecture.test.js, which the gate runs; the Kotlin import check does not apply to JavaScript.
 projeto = "german-quiz-web"
-aviso_a = 0.8
+aviso_a = 0.8            # share of a limit that warns: there is still time to act before the limit is reached
 
 [gate]
 command = "tools/quality_gate.sh"
@@ -14,14 +14,15 @@ pure_dirs = []
 [[fitness]]
 id = "arquivo-maior"
 kind = "max_file_lines"
-limit = 600
+limit = 600  # a very long file usually holds parts that change separately; warns only, a file is split by meaning (Giovanni 2026-12-22)
+warn_only = true
 dirs = ["src"]
 extensions = ["js"]
 
 [[fitness]]
 id = "gate-segundos"
 kind = "gate_seconds"
-limit = 300
+limit = 300  # a slow gate gets skipped
 
 [github]
 repo = "yujideluca/german-quiz-web"
@@ -32,4 +33,8 @@ required_check = "test"
 guard = ["src/", "tests/", "tools/", "i18n/", "vocab/", "sw.js", "index.html", "package.json", "pipeline-check", ".github/"]   # path prefixes whose change makes a push of main worth checking; [] = every push
 
 [shellcheck]
+extra_files = ["tools/hooks/pre-push"]
+
+[code_rules]        # a silent default or a dropped assert lets a failure pass as a result
+dirs = ["src", "tools"]
 extra_files = ["tools/hooks/pre-push"]
