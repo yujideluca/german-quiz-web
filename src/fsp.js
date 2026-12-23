@@ -60,8 +60,9 @@ export function pick(run, option) {
 /** Moves to the next step; returns the same run until the current one is solved. */
 export const nextStep = (run) => (run.solved ? { ...run, stepIndex: run.stepIndex + 1, wrongPicks: [], solved: false } : run);
 
-/** Share of steps right at the first pick, over all steps of the case. */
-export const runScore = (run) => run.firstTry.filter(Boolean).length / run.case.steps.length;
+/** Share of steps right at the first pick, over all steps of the case; 0 for a case without steps, as in the app. */
+export const runScore = (run) =>
+  run.case.steps.length === 0 ? 0 : run.firstTry.filter(Boolean).length / run.case.steps.length;
 
 /** [part, right, steps] per part over the finished steps, sorted by part. */
 export function partScores(run) {

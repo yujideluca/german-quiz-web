@@ -6,6 +6,17 @@ import {
 } from './domain.js';
 import { FSP_FAILED, FSP_PASSED, fspGrade, fspPassed, isRunFinished, pick, runScore, startRun } from './fsp.js';
 
+const PHASES = ['NEW', 'LEARNING', 'REVIEW', 'RELEARNING'];
+const NUMBER_FIELDS = ['learningStep', 'easeFactor', 'intervalDays', 'dueAtMillis', 'repetitions', 'lapses', 'suspendedUntilMillis'];
+const TIME_OR_NULL_FIELDS = ['firstSeenAtMillis', 'lastReviewedAtMillis'];
+const isMap = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+
+/** Has every field freshProgress writes, each readable by the scheduler; anything else would leave every queue. */
+const isValidProgress = (p, id) =>
+  isMap(p) && p.cardId === id && PHASES.includes(p.phase) && typeof p.removed === 'boolean' &&
+  NUMBER_FIELDS.every((f) => Number.isFinite(p[f])) &&
+  TIME_OR_NULL_FIELDS.every((f) => p[f] === null || Number.isFinite(p[f]));
+
 /** Storage with the shape the controller needs; see store.js for the browser one. */
 export function createMemoryStore(initial = {}) {
   const data = { progress: {}, history: {}, goal: 20, theme: 'SYSTEM', ...initial };
@@ -162,20 +173,25 @@ export class StudyController {
     };
   }
 
-  /** Like the app's decodeBackup: entries that cannot be trusted are dropped instead of failing the whole import. */
+  /**
+   * Like the app's decodeBackup: entries that cannot be trusted are dropped instead of failing the whole import.
+   * Returns { skipped }, the number of progress entries left out, for the player to be told.
+   */
   importData(data) {
-    const isMap = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
     if (!data || data.app !== 'german-quiz-web' || !isMap(data.progress) || !isMap(data.history)) {
       throw new Error('This is not a German Quiz backup file.');
     }
     if (typeof data.version === 'number' && data.version > 1) {
       throw new Error('This file was made by a newer version of the app. Update the app first.');
     }
-    this.progress = Object.fromEntries(Object.entries(data.progress).filter(([id, p]) => isMap(p) && p.cardId === id));
+    const entries = Object.entries(data.progress);
+    const valid = entries.filter(([id, p]) => isValidProgress(p, id));
+    this.progress = Object.fromEntries(valid);
     this.history = Object.fromEntries(Object.entries(data.history).filter(([, n]) => Number.isInteger(n) && n > 0));
     this.store.saveProgress(this.progress);
     this.store.saveHistory(this.history);
     if (data.dailyGoal) this.store.saveGoal(clampDailyGoal(data.dailyGoal));
+    return { skipped: entries.length - valid.length };
   }
 
   persist(progress) {

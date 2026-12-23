@@ -272,3 +272,10 @@ test('an unfinished or foreign case is ignored; other modes have no case', () =>
   assert.equal(c.finishCase(s, play(startRun(ctrlCases[2], 1), 10)), s); // not the current card
   assert.equal(c.startCase(c.startSession('article')), null);
 });
+
+// Same rule as the app's FspCaseRun.score (german-quiz d96b03a, issue #5 here).
+test('a case without steps scores 0, not NaN', () => {
+  const empty = startRun({ ...fileCase, steps: [] }, 1);
+  assert.equal(runScore(empty), 0);
+  assert.equal(fspPassed(runScore(empty)), false);
+});

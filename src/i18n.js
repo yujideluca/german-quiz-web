@@ -18,11 +18,36 @@ export function resolveLanguage(preference, systemLanguages = []) {
 
 export const localeOf = (language) => LOCALES[language] ?? LOCALES.en;
 
+// Web-only texts added after the last generation of strings.js (the app's tools/gen_web_strings.py would drop them there).
+const WEB_STRINGS = {
+  en: {
+    web_storage_blocked: 'This browser is not saving data. Your progress will be lost when you reload the page.',
+    web_backup_skipped_one: '{0} invalid entry was left out.',
+    web_backup_skipped_other: '{0} invalid entries were left out.',
+  },
+  de: {
+    web_storage_blocked: 'Dieser Browser speichert keine Daten. Dein Fortschritt geht beim Neuladen der Seite verloren.',
+    web_backup_skipped_one: '{0} ungültiger Eintrag wurde ausgelassen.',
+    web_backup_skipped_other: '{0} ungültige Einträge wurden ausgelassen.',
+  },
+  pt: {
+    web_storage_blocked: 'Este navegador não está salvando dados. Seu progresso será perdido quando a página for recarregada.',
+    web_backup_skipped_one: '{0} entrada inválida foi ignorada.',
+    web_backup_skipped_other: '{0} entradas inválidas foram ignoradas.',
+  },
+  es: {
+    web_storage_blocked: 'Este navegador no está guardando datos. Tu progreso se perderá al recargar la página.',
+    web_backup_skipped_one: 'Se omitió {0} entrada no válida.',
+    web_backup_skipped_other: 'Se omitieron {0} entradas no válidas.',
+  },
+};
+
 const format = (text, args) => text.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)]));
 
 /** t('key', ...args) looks the text up in [language] and falls back to English, then to the key itself. */
 export function createTranslator(language) {
-  const table = STRINGS[language] ?? STRINGS.en;
+  const known = language in STRINGS ? language : 'en';
+  const table = { ...STRINGS[known], ...WEB_STRINGS[known] };
   const t = (key, ...args) => format(table[key] ?? STRINGS.en[key] ?? key, args);
   const rules = new Intl.PluralRules(localeOf(language));
   t.plural = (key, count) => t(`${key}_${rules.select(count) === 'one' ? 'one' : 'other'}`, count);

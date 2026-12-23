@@ -1,20 +1,36 @@
-// Browser storage (localStorage). Every access is guarded: Safari private mode can throw, and then
-// the app keeps working from memory for the session.
+// Browser storage (localStorage). Every access is guarded: a browser that blocks storage throws, and then
+// the app keeps working from memory for the session and isPersistent() turns false, so the player can be told.
 const KEYS = { progress: 'quiz.progress', history: 'quiz.history', goal: 'quiz.goal', theme: 'quiz.theme', language: 'quiz.language' };
 
-export function createLocalStore(storage = globalThis.localStorage) {
-  const memory = {};
+const PROBE_KEY = 'quiz.probe';
+
+export function createLocalStore(storage) {
+  const unsaved = {};          // values the browser refused to keep; they are newer than what it holds
+  let persistent = true;
+  try {
+    storage ??= globalThis.localStorage;   // with cookies blocked, reading this property already throws
+    storage.setItem(PROBE_KEY, '1');
+    storage.removeItem(PROBE_KEY);
+  } catch { persistent = false; }
   const read = (key) => {
-    try { return storage.getItem(key) ?? memory[key] ?? null; } catch { return memory[key] ?? null; }
+    if (key in unsaved) return unsaved[key];
+    try { return storage.getItem(key); } catch { persistent = false; return null; }
   };
   const write = (key, value) => {
-    memory[key] = value;
-    try { storage.setItem(key, value); } catch { /* default-ok: blocked storage must not stop the quiz, the memory copy lasts this session */ }
+    try {
+      storage.setItem(key, value);
+      delete unsaved[key];
+    } catch {
+      persistent = false;      // default-ok: the quiz goes on from memory, and the notice says it will not survive a reload
+      unsaved[key] = value;
+    }
   };
   const readJson = (key, fallback) => {
     try { return JSON.parse(read(key)) ?? fallback; } catch { return fallback; }
   };
   return {
+    /** False once the browser has refused storage: what is played now is lost at reload. */
+    isPersistent: () => persistent,
     loadProgress: () => readJson(KEYS.progress, {}),
     saveProgress: (map) => write(KEYS.progress, JSON.stringify(map)),
     loadHistory: () => readJson(KEYS.history, {}),
@@ -32,8 +48,8 @@ export function createLocalStore(storage = globalThis.localStorage) {
     },
     saveLanguage: (l) => write(KEYS.language, l),
     clearProgress: () => {
-      delete memory[KEYS.progress];
-      try { storage.removeItem(KEYS.progress); } catch { /* default-ok: removeItem throws only where storage is blocked, and then nothing was stored */ }
+      delete unsaved[KEYS.progress];
+      try { storage.removeItem(KEYS.progress); } catch { persistent = false; }
     },
   };
 }

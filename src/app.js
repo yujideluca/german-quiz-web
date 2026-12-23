@@ -237,9 +237,12 @@ function removedHtml() {
   </div>`;
 }
 
+const storageNoticeHtml = () =>
+  store.isPersistent() ? '' : `<p class="card small" role="status">${t('web_storage_blocked')}</p>`;
+
 function render() {
   clearTimeout(advanceTimer);
-  if (!controller) { root.innerHTML = `<p class="card">${t('web_load_failed')}</p>`; return; }
+  if (!controller) { root.innerHTML = `${storageNoticeHtml()}<p class="card">${t('web_load_failed')}</p>`; return; }
   let html;
   switch (view.name) {
     case 'study': syncCaseRun(); html = session.queue.length ? studyHtml() : finishedHtml(); break;
@@ -248,7 +251,7 @@ function render() {
     default: html = homeHtml();
   }
   const keepSearchFocus = view.name === 'removed' && document.activeElement?.id === 'search';
-  root.innerHTML = html;
+  root.innerHTML = storageNoticeHtml() + html;
   if (keepSearchFocus) {
     const input = document.getElementById('search');
     input.focus(); input.setSelectionRange(input.value.length, input.value.length);
@@ -263,10 +266,10 @@ function next() {
   render();
 }
 
-function toast(text) {
+function toast(text, millis = 3500) {
   const el = Object.assign(document.createElement('div'), { className: 'toast', textContent: text });
   document.body.append(el);
-  setTimeout(() => el.remove(), 3500);
+  setTimeout(() => el.remove(), millis);
 }
 
 // ---- events ----------------------------------------------------------------------------------
@@ -328,8 +331,10 @@ root.addEventListener('change', async (e) => {
   else if (e.target.id === 'goal') { controller.setDailyGoal(Number(e.target.value)); render(); }
   else if (e.target.id === 'import' && e.target.files[0]) {
     try {
-      controller.importData(JSON.parse(await e.target.files[0].text()));
-      render(); toast(t('web_backup_restored'));
+      const { skipped } = controller.importData(JSON.parse(await e.target.files[0].text()));
+      render();
+      if (skipped) toast(`${t('web_backup_restored')} ${t.plural('web_backup_skipped', skipped)}`, 7000);
+      else toast(t('web_backup_restored'));
     } catch (err) { toast(err.message || t('web_read_failed')); }
   }
 });

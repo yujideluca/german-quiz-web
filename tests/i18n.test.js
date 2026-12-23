@@ -86,3 +86,13 @@ test('FSP texts exist in every language and an Android %% shows as one %', () =>
   assert.equal(createTranslator('en')('fsp_result_passed', 85), 'Passed: 85% right at the first try');
   assert.equal(createTranslator('de')('fsp_result_failed', 70), 'Nicht bestanden: 70 % beim ersten Versuch richtig (80 % nötig)');
 });
+
+test('the storage notice and the count of left-out backup entries exist in every language', () => {
+  for (const lang of LANGS) {
+    const t = createTranslator(lang);
+    assert.notEqual(t('web_storage_blocked'), 'web_storage_blocked', lang);
+    for (const count of [1, 3]) assert.match(t.plural('web_backup_skipped', count), new RegExp(`\\b${count}\\b`), lang);
+    assert.notEqual(t.plural('web_backup_skipped', 1).replace('1', ''), t.plural('web_backup_skipped', 3).replace('3', ''), lang);
+  }
+  assert.equal(createTranslator('de').plural('web_backup_skipped', 2), '2 ungültige Einträge wurden ausgelassen.');
+});

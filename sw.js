@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION when any cached file changes so installed copies pick it up.
-const VERSION = 'v16';
+const VERSION = 'v17';
 const CACHE = `german-quiz-${VERSION}`;
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',

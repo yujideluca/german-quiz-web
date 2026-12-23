@@ -39,7 +39,7 @@ test('a backup whose progress or history is null or a list is refused, not half-
 
 test('import drops progress entries whose key differs from the card id and history counts that are not positive', () => {
   const c = fresh();
-  const p = (id) => ({ cardId: id, phase: 'NEW', repetitions: 0 });
+  const p = (id) => freshProgress(id);
   c.importData(good({ progress: { a1: p('a1'), a2: p('zzz') }, history: { 20000: 5, 20001: 0, 20002: -3, 20003: 'x' } }));
   assert.deepEqual(Object.keys(c.progress), ['a1']);
   assert.deepEqual(c.history, { 20000: 5 });
@@ -74,4 +74,38 @@ test('a backup round-trip keeps the progress of a played FSP case and its step c
   to.importData(JSON.parse(JSON.stringify(from.exportData())));
   assert.deepEqual(to.progress['fsp:x1'], from.progress['fsp:x1']);
   assert.equal(to.dailyProgress().answered, 1);
+});
+
+// REQ PE-3 (issue #4): an entry the scheduler cannot read would leave every queue without a word.
+import { freshProgress } from '../src/domain.js';
+
+test('import leaves out progress entries with invalid fields, counts them, and their cards stay in the queue', () => {
+  const valid = freshProgress('a1');
+  const bad = [
+    { cardId: 'a2' },
+    { ...freshProgress('a2'), phase: 'FOO' },
+    { ...freshProgress('a2'), dueAtMillis: 'x' },
+    { ...freshProgress('a2'), intervalDays: null },
+    { ...freshProgress('a2'), easeFactor: Infinity },
+    { ...freshProgress('a2'), firstSeenAtMillis: 'yesterday' },
+    { ...freshProgress('a2'), removed: 'false' },
+    null,
+  ];
+  for (const entry of bad) {
+    const c = fresh();
+    const result = c.importData(good({ progress: { a1: valid, a2: entry } }));
+    assert.deepEqual(result, { skipped: 1 }, JSON.stringify(entry));
+    assert.deepEqual(Object.keys(c.progress), ['a1']);
+    assert.equal(c.startSession('article').queue.length, 2, JSON.stringify(entry));
+  }
+});
+
+test('a backup made by the app itself is imported with nothing left out', () => {
+  const from = fresh();
+  let s = from.startSession('article');
+  s = from.advance(from.answer(s, 'a'));
+  from.suspendCurrentCard(s, 'PERMANENT');
+  const to = fresh();
+  assert.deepEqual(to.importData(JSON.parse(JSON.stringify(from.exportData()))), { skipped: 0 });
+  assert.deepEqual(to.progress, from.progress);
 });
