@@ -141,3 +141,14 @@ test('while the browser refuses the copy, the damaged text is not overwritten', 
   assert.equal(storage.getItem('quiz.progress'), '{"b":1}');
   assert.equal(store.isPersistent(), true);
 });
+
+test('the notice about damaged data survives a reload until the player says OK', () => {
+  const storage = working();
+  storage.setItem('quiz.progress', '{"a":');
+  createLocalStore(storage).loadProgress();
+  const reloaded = createLocalStore(storage);
+  reloaded.loadProgress();
+  assert.equal(reloaded.hasUnreportedDamage(), true);
+  reloaded.acknowledgeDamage();
+  assert.equal(createLocalStore(storage).hasUnreportedDamage(), false);
+});
