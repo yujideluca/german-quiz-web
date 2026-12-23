@@ -27,7 +27,22 @@ New code since the last review: the sixth mode FSP-Fälle (`src/fsp.js`, `fspCas
 
 Files: `tests/offline-cache.test.js` (3 tests), `tests/bughunt.test.js` (+1 test). Mutants planted by hand (no mutation tool): removing `src/fsp.js` from `FILES` fails the offline-cache test; letting `finishCase` count an answer (`countsAnswer` true) fails 3 tests. Both mutants were reverted. Observed result: `npm test` 104 pass, 0 fail (97 before). Not covered, as before: `app.js`, `store.js` and the service worker's runtime behaviour (need a browser).
 
-Hypotheses recorded as issues, not tests (they would change behaviour): german-quiz-web#3 (boot needs the 2 MB cases file), #4 (import keeps progress entries with invalid fields; probe on the real code left 482 of 484 cards in the queue).
+Hypotheses recorded as issues, not tests (they would change behaviour): german-quiz-web#3 (boot needs the 2 MB cases file), #4 (import keeps progress entries with invalid fields; probe on the real code left 482 of 484 cards in the queue). #4 is fixed and tested since 2026-12-23 (below).
+
+## Update 2026-12-23 (since 6c64627)
+Fixes for issues #4 and #5 and for blocked storage, then the findings of an independent review of them. `store.js` now has tests with a fake storage.
+
+| Requirement | Scenario | Expected | File |
+|---|---|---|---|
+| FS-4 | score of a case without steps | 0, not NaN (#5) | `fsp.test.js` |
+| PE-3 | import of progress entries with a missing or wrong field, or a time later than the app can write | left out and counted; the card stays in the queue (#4) | `bughunt.test.js` |
+| PE-3 | the latest times the app can write; a backup made by the app | nothing left out | `bughunt.test.js` |
+| WB-1 | storage blocked, or its property throws | runs from memory, not persistent | `store.test.js` |
+| WB-1 | one refused write, start-up check or reset, then a successful write | held-back values are stored, persistent again | `store.test.js` |
+| PE-2 | stored progress or history is not a JSON map | copied under a second key before any write, reported once; a later copy does not replace an earlier one; no overwrite while the copy is refused | `store.test.js` |
+| LG-1 | the new notices in en, de, pt, es | present | `i18n.test.js` |
+
+Observed: `npm test` 126 pass, 0 fail. `app.js` has no automated test; the notices were checked by hand in headless Chrome.
 
 ## How to run
 `npm test` (Node 22+), or `tools/pipeline-check.sh` for the full measurement.
@@ -44,8 +59,8 @@ Not measured.
 3. **The daily bar fraction was NaN for a goal of 0** (`0/0`). Fix: empty without answers, full with any.
 
 ## Limitations and residual risks
-The UI (`app.js`), the service worker and `store.js` (localStorage, which needs a browser) are not covered by these tests. Only boundary cases were added.
+The UI (`app.js`) and the service worker's runtime behaviour are not covered by these tests (they need a browser); `store.js` is tested with a fake storage, not with a browser's own. Only boundary cases were added.
 
 ## Recommendations
 1. Run the app's backup files through the web's import in a test (a shared fixture, like the conformance vectors).
-2. Add a test for `store.js` with a fake storage that throws (private mode, full quota).
+2. Done 2026-12-23: `tests/store.test.js` uses a fake storage that throws (private mode, full quota).

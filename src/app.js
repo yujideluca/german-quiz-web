@@ -238,7 +238,10 @@ function removedHtml() {
 }
 
 const storageNoticeHtml = () =>
-  store.isPersistent() ? '' : `<p class="card small" role="status">${t('web_storage_blocked')}</p>`;
+  (store.isPersistent() ? '' : `<p class="card small" role="status">${t('web_storage_blocked')}</p>`) +
+  (store.hasUnreportedDamage()
+    ? `<div class="card small row" role="alert"><p class="grow">${t('web_storage_damaged')}</p><button class="link" data-action="damage-seen">OK</button></div>`
+    : '');
 
 function render() {
   clearTimeout(advanceTimer);
@@ -278,6 +281,7 @@ const actions = {
   study(el) { session = controller.startSession(el.dataset.mode); show('study'); },
   choose(el) { session = controller.answer(session, el.dataset.choice); render(); },
   next() { next(); },
+  'damage-seen'() { store.acknowledgeDamage(); render(); },
   'case-pick'(el) { caseRun = controller.pickInCase(caseRun, Number(el.dataset.option)); render(); },
   // After the last step the case is graded and its result shown (FS-4).
   'case-next'() {
@@ -326,7 +330,11 @@ root.addEventListener('click', (e) => {
 });
 
 root.addEventListener('change', async (e) => {
-  if (e.target.name === 'theme') { store.saveTheme(e.target.value); applyTheme(e.target.value); }
+  if (e.target.name === 'theme') {
+    const stored = store.isPersistent();
+    store.saveTheme(e.target.value); applyTheme(e.target.value);
+    if (store.isPersistent() !== stored) render();           // only for the notice: a render drops the radio's focus
+  }
   else if (e.target.name === 'language') { store.saveLanguage(e.target.value); await applyLanguage(); render(); }
   else if (e.target.id === 'goal') { controller.setDailyGoal(Number(e.target.value)); render(); }
   else if (e.target.id === 'import' && e.target.files[0]) {

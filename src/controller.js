@@ -1,21 +1,27 @@
 // Application service: wires deck, storage and clock to the pure domain functions (no DOM).
 import {
   MODES, SCHEDULER, GRADER, buildQueue, startSession, choicesFor, answer, advance, withoutCard,
-  freshProgress, withSuspension, restored, statusAt, searchManagedCards,
+  SUSPENSION_MILLIS, freshProgress, withSuspension, restored, statusAt, searchManagedCards,
   DAY_MILLIS, epochDayOf, plusAnswer, dailyProgress, buildCalendar, clampDailyGoal,
 } from './domain.js';
 import { FSP_FAILED, FSP_PASSED, fspGrade, fspPassed, isRunFinished, pick, runScore, startRun } from './fsp.js';
 
 const PHASES = ['NEW', 'LEARNING', 'REVIEW', 'RELEARNING'];
 const NUMBER_FIELDS = ['learningStep', 'easeFactor', 'intervalDays', 'dueAtMillis', 'repetitions', 'lapses', 'suspendedUntilMillis'];
+const CLOCK_SKEW_MILLIS = DAY_MILLIS;   // the device that wrote a backup may run ahead of this one
 const TIME_OR_NULL_FIELDS = ['firstSeenAtMillis', 'lastReviewedAtMillis'];
 const isMap = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
-/** Has every field freshProgress writes, each readable by the scheduler; anything else would leave every queue. */
-const isValidProgress = (p, id) =>
+/**
+ * Has every field freshProgress writes, with a type the scheduler reads, and no time later than the app itself can
+ * write at [now]; a card with such an entry would leave the queues without the player knowing.
+ */
+const isValidProgress = (p, id, now) =>
   isMap(p) && p.cardId === id && PHASES.includes(p.phase) && typeof p.removed === 'boolean' &&
   NUMBER_FIELDS.every((f) => Number.isFinite(p[f])) &&
-  TIME_OR_NULL_FIELDS.every((f) => p[f] === null || Number.isFinite(p[f]));
+  TIME_OR_NULL_FIELDS.every((f) => p[f] === null || Number.isFinite(p[f])) &&
+  p.dueAtMillis <= now + SCHEDULER.maximumIntervalDays * DAY_MILLIS + CLOCK_SKEW_MILLIS &&
+  p.suspendedUntilMillis <= now + SUSPENSION_MILLIS.ONE_MONTH + CLOCK_SKEW_MILLIS;
 
 /** Storage with the shape the controller needs; see store.js for the browser one. */
 export function createMemoryStore(initial = {}) {
@@ -185,7 +191,8 @@ export class StudyController {
       throw new Error('This file was made by a newer version of the app. Update the app first.');
     }
     const entries = Object.entries(data.progress);
-    const valid = entries.filter(([id, p]) => isValidProgress(p, id));
+    const now = this.clock();
+    const valid = entries.filter(([id, p]) => isValidProgress(p, id, now));
     this.progress = Object.fromEntries(valid);
     this.history = Object.fromEntries(Object.entries(data.history).filter(([, n]) => Number.isInteger(n) && n > 0));
     this.store.saveProgress(this.progress);

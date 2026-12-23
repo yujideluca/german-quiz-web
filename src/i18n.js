@@ -22,21 +22,25 @@ export const localeOf = (language) => LOCALES[language] ?? LOCALES.en;
 const WEB_STRINGS = {
   en: {
     web_storage_blocked: 'This browser is not saving data. Your progress will be lost when you reload the page.',
+    web_storage_damaged: 'Some saved data could not be read, so the quiz starts without it. The unreadable data is still kept in this browser.',
     web_backup_skipped_one: '{0} invalid entry was left out.',
     web_backup_skipped_other: '{0} invalid entries were left out.',
   },
   de: {
     web_storage_blocked: 'Dieser Browser speichert keine Daten. Dein Fortschritt geht beim Neuladen der Seite verloren.',
+    web_storage_damaged: 'Einige gespeicherte Daten konnten nicht gelesen werden, deshalb startet das Quiz ohne sie. Die unlesbaren Daten sind weiterhin in diesem Browser aufbewahrt.',
     web_backup_skipped_one: '{0} ungültiger Eintrag wurde ausgelassen.',
     web_backup_skipped_other: '{0} ungültige Einträge wurden ausgelassen.',
   },
   pt: {
     web_storage_blocked: 'Este navegador não está salvando dados. Seu progresso será perdido quando a página for recarregada.',
+    web_storage_damaged: 'Alguns dados salvos não puderam ser lidos, por isso o quiz começa sem eles. Os dados ilegíveis continuam guardados neste navegador.',
     web_backup_skipped_one: '{0} entrada inválida foi ignorada.',
     web_backup_skipped_other: '{0} entradas inválidas foram ignoradas.',
   },
   es: {
     web_storage_blocked: 'Este navegador no está guardando datos. Tu progreso se perderá al recargar la página.',
+    web_storage_damaged: 'Algunos datos guardados no se pudieron leer, por eso el quiz empieza sin ellos. Los datos ilegibles siguen guardados en este navegador.',
     web_backup_skipped_one: 'Se omitió {0} entrada no válida.',
     web_backup_skipped_other: 'Se omitieron {0} entradas no válidas.',
   },

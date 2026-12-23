@@ -90,7 +90,7 @@ test('FSP texts exist in every language and an Android %% shows as one %', () =>
 test('the storage notice and the count of left-out backup entries exist in every language', () => {
   for (const lang of LANGS) {
     const t = createTranslator(lang);
-    assert.notEqual(t('web_storage_blocked'), 'web_storage_blocked', lang);
+    for (const key of ['web_storage_blocked', 'web_storage_damaged']) assert.notEqual(t(key), key, `${lang} ${key}`);
     for (const count of [1, 3]) assert.match(t.plural('web_backup_skipped', count), new RegExp(`\\b${count}\\b`), lang);
     assert.notEqual(t.plural('web_backup_skipped', 1).replace('1', ''), t.plural('web_backup_skipped', 3).replace('3', ''), lang);
   }

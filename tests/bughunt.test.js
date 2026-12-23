@@ -77,7 +77,7 @@ test('a backup round-trip keeps the progress of a played FSP case and its step c
 });
 
 // REQ PE-3 (issue #4): an entry the scheduler cannot read would leave every queue without a word.
-import { freshProgress } from '../src/domain.js';
+import { freshProgress, SCHEDULER, SUSPENSION_MILLIS, DAY_MILLIS } from '../src/domain.js';
 
 test('import leaves out progress entries with invalid fields, counts them, and their cards stay in the queue', () => {
   const valid = freshProgress('a1');
@@ -89,6 +89,9 @@ test('import leaves out progress entries with invalid fields, counts them, and t
     { ...freshProgress('a2'), easeFactor: Infinity },
     { ...freshProgress('a2'), firstSeenAtMillis: 'yesterday' },
     { ...freshProgress('a2'), removed: 'false' },
+    { ...freshProgress('a2'), phase: 'REVIEW', dueAtMillis: 1e300 },
+    { ...freshProgress('a2'), phase: 'REVIEW', dueAtMillis: 8e15 },
+    { ...freshProgress('a2'), suspendedUntilMillis: 1e300 },
     null,
   ];
   for (const entry of bad) {
@@ -108,4 +111,14 @@ test('a backup made by the app itself is imported with nothing left out', () => 
   const to = fresh();
   assert.deepEqual(to.importData(JSON.parse(JSON.stringify(from.exportData()))), { skipped: 0 });
   assert.deepEqual(to.progress, from.progress);
+});
+
+test('the latest times the app itself can write are accepted', () => {
+  const c = fresh();
+  const now = c.clock();
+  const entry = {
+    ...freshProgress('a1'), phase: 'REVIEW', dueAtMillis: now + SCHEDULER.maximumIntervalDays * DAY_MILLIS,
+    suspendedUntilMillis: now + SUSPENSION_MILLIS.ONE_MONTH,
+  };
+  assert.deepEqual(c.importData(good({ progress: { a1: entry } })), { skipped: 0 });
 });
